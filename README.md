@@ -1,91 +1,60 @@
-# ipad-ajanda — Apple Pencil notebook & planner for iPad
+# iPad Ajanda — Apple Pencil Planner
 
-A browser-based notebook and planner for iPad Safari. You write with Apple Pencil on planner templates, decorate pages with stickers and photos, and sync your notebooks across devices.
+Handwrite on reusable planner pages in iPad Safari, keep notebooks on the device without an account, and optionally sync them to another device.
 
 ## What it does
 
-- **Library:** notebooks live in colored folders. You can search, multi-select, move notebooks and design covers.
-- **Pencil-first editor:** pressure-sensitive ink with six pen styles (fountain, ballpoint, brush, pencil, marker, dashed), a highlighter, stroke and partial erasers, lasso select with move/scale, straight-line snapping, text boxes, emoji and image items, undo/redo.
-- **Planner templates:** 21 page templates drawn on canvas (yearly, monthly, weekly, daily, trackers, grid/dots/lines and more), in portrait or landscape, plus custom templates.
-- **Stickers & photos:** built-in SVG decor (tapes, pins, notes, widgets). The image editor crops photos and removes white backgrounds. A sticker-sheet slicer cuts one photographed sheet into separate transparent stickers. You can import sticker packs and custom fonts (single files or ZIP).
-- **Notebook navigation:** a page curl that follows your finger, plus slide and scroll transitions, a two-page spread view, a page grid, colored tabs with sub-categories, swipe and edge-tap gestures, and a movable or hideable toolbar.
-- **Export:** PNG download per page and print-to-PDF for a whole notebook.
-- **Themes:** 7 presets. Each theme is built from 4 base colors, and the other tones are derived from them.
+- **Write and edit:** Draw with pressure-sensitive ink, erase part of a stroke, or use the lasso to move and scale selected strokes. A Pencil-only mode keeps finger gestures available for pan and zoom.
+- **Organize and personalize:** Group notebooks in folders, add section tabs, and combine calendar layouts or blank templates with typed notes, stickers and photos.
+- **Navigate and export:** Drag to turn a page, browse spreads or a page grid, export a page as PNG, or use the browser's print-to-PDF workflow for a notebook.
 
-## Tech stack
+## Architecture
 
-Next.js 16 (App Router, React 19) · TypeScript · Tailwind CSS v4 · HTML Canvas 2D · IndexedDB · Supabase (Auth, Postgres with RLS, Realtime) · lucide-react · qrcode · JSZip · Node's built-in test runner
-
-## Architecture overview
-
-```
-app/            Next.js shell, theme tokens, manifest (home-screen install), error boundary
-components/
-  App.tsx       Screen stack: back gesture / browser back, resume where you left off
-  library/      Folders, notebook cards, theme + sync dialogs
-  notebook/     NotebookView, page turn, spread & pages modes, tabs, page studio
-  editor/       Editor.tsx (pointer/ink engine), Dock.tsx (toolbar + panels), image editor
-  ui/           Shared Modal, TopBar, Menu, Popover, styles
-lib/
-  store.tsx     App state, IndexedDB persistence, cloud sync (merge, push, realtime)
-  pageSync.ts   Per-stroke / per-item merge of concurrent page edits
-  backup.ts     Local snapshots + cloud version history (thinned over time)
-  render.ts     Canvas renderer for templates and pages
-  ink.ts        Eraser, lasso hit-testing, stroke transforms
-  pageCurl.ts   Page-curl rendering
-  supabase.ts   Client setup, session storage, QR session transfer
-supabase/schema.sql   Tables + row-level-security policies
+```mermaid
+flowchart LR
+    A["Apple Pencil and Pointer Events"] --> B["Editor: Canvas 2D ink engine"]
+    B --> C["Strokes, items and page state"]
+    C --> D["IndexedDB: local persistence"]
+    D <-->|"Optional sync"| E["Merge by ID and content clock"]
+    E <-->|"Conditional writes and Realtime updates"| F["Supabase: per-user state with RLS"]
 ```
 
-The app is **local-first**. All data is stored in IndexedDB on the device, and the app works with no account. Cloud sync is optional. It stores one state document per user plus a version history and an asset table (sticker packs and fonts) in Supabase. Every table is protected by row-level security (`auth.uid() = user_id`).
+The [editor](components/editor/Editor.tsx) captures ink, and the [Canvas renderer](lib/render.ts) draws templates and page content. Pages retain editable strokes and items rather than being stored as flattened images. During sync, [`pageSync.ts`](lib/pageSync.ts) uses per-stroke and per-item clocks plus deletion markers: two devices can add different strokes to the same page, while an erased stroke stays erased. The [store](lib/store.tsx) checks the remote row's `updated_at` before updating it and keeps snapshots for recovery.
 
-## Notable engineering points
+**Stack:** Next.js App Router, React, TypeScript, Tailwind CSS, Canvas 2D, IndexedDB, Supabase (Auth, Postgres and Realtime) and Node's built-in test runner.
 
-- **Conflict-tolerant sync.** Each notebook, folder and page is merged by ID. Deletions are kept as tombstones so deleted items don't come back. Within a page, every stroke and item gets its own content clock. Two offline devices can therefore draw on the same page and both drawings are kept (covered by tests).
-- **Clock-skew protection.** Edit stamps only ever increase: every new edit is stamped above the newest stamp seen so far. Stamps more than 30 days in the future are clamped.
-- **Compare-and-swap writes.** The app fetches the remote state, merges it with local data, then updates the row only if `updated_at` hasn't changed since the fetch. Realtime changes from other devices are merged in.
-- **Data-loss safety net.** The app saves an automatic local snapshot before any risky operation (merge, push, restore). It also keeps a cloud version history, thinned to roughly every snapshot for 3 hours, hourly for 2 days and daily for 45 days. If a merge would shrink the data, both sides are backed up immediately. A restore UI lists device copies and cloud versions.
-- **Apple Pencil handling.** The editor reads pressure, with an adjustable sensitivity curve. The pencil style also reads tilt (altitude), so strokes get wider as the Pencil leans over. Coalesced pointer events keep strokes smooth. A Pencil-only mode leaves fingers for pan, zoom and gestures. iOS Scribble and text selection are suppressed on the canvas.
-- **Device pairing by QR.** A signed-in device shows a QR code that carries its session to another device. The receiving device asks for explicit confirmation before signing in.
+## Run locally
 
-## Getting started
-
-Requirements: Node.js 20+.
+Use Node.js 22.18+ on the 22.x line and npm. The test runner imports TypeScript files directly.
 
 ```bash
-npm install
-cp .env.example .env.local   # optional, only needed for cloud sync
-npm run dev                  # http://localhost:3000
+npm ci
+npm run dev
 ```
 
-Environment variables (both optional):
+Open `http://localhost:3000`. No account or environment file is required for local editing. For an iPad walkthrough, use an address reachable from the iPad, open it in Safari, and optionally select **Share → Add to Home Screen**.
 
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | URL of your Supabase project |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key of that project |
+**Optional cloud sync:** Apply [`supabase/schema.sql`](supabase/schema.sql) to an isolated Supabase project and enable the email auth method you plan to use. Copy [`.env.example`](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the public anon key, never the service-role key). Restart the dev server and sign in from the app's cloud dialog.
 
-Without them the app runs local-only. You can also enter a Supabase URL and anon key at runtime in the **Cloud** dialog. To enable sync, run `supabase/schema.sql` once in your project's SQL editor.
+## Verification
 
-Other scripts:
+`npm test`: **5 passing tests**, verified locally. Three check page-curl rendering geometry; two check page merges, including concurrent drawings and preserving deletions. These tests do not exercise physical Apple Pencil input or live Realtime sync.
 
 ```bash
-npm run lint       # ESLint (next/core-web-vitals + typescript)
-npm run typecheck  # next typegen + tsc --noEmit
-npm test           # node --test (sync merge + page-curl tests)
-npm run build      # production build
+npm test
+npm run lint
+npm run typecheck
+npm run build
 ```
-
-To get the real experience, open the app in Safari on an iPad and use **Share → Add to Home Screen**.
 
 ## Project status
 
-This is a personal project in active use. It is built for iPad Safari first, and desktop browsers work for viewing and basic editing. There is no offline service worker: an earlier caching worker was retired because it served stale builds. Data persistence does not depend on one, since everything is stored in IndexedDB. Automated tests cover the sync merge logic and the page-curl renderer (5 tests). UI behavior is checked manually on device.
+This portfolio copy is designed for iPad Safari. Notebooks persist locally in IndexedDB, but there is no service worker to guarantee an offline reload.
 
-## How it was built
+## Built with AI coding tools — my role
 
-I built this with AI-assisted development (Claude Code and Codex). I set the product direction, UX and design decisions, and tested on a real iPad. The AI tools did much of the implementation under my direction.
+I set the product direction and designed the notebook and Pencil interaction workflows. I tested the original app on a real iPad and used those sessions to guide changes. Claude Code and Codex helped implement the app under my direction.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The bundled Poppins and Lora fonts are under the SIL Open Font License (see `public/fonts/*-OFL.txt`).
+[MIT](LICENSE). The bundled Poppins and Lora fonts have separate [Poppins](public/fonts/poppins-OFL.txt) and [Lora](public/fonts/lora-OFL.txt) SIL Open Font licenses.
