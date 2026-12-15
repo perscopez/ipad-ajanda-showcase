@@ -53,7 +53,7 @@ This portfolio copy is designed for iPad Safari. Notebooks persist locally in In
 
 ## Built with AI coding tools — my role
 
-I set the product direction and designed the notebook and Pencil interaction workflows. I tested the original app on a real iPad and used those sessions to guide changes. Claude Code and Codex helped implement the app under my direction.
+Built with AI coding tools (Claude Code and Codex); they wrote most of the code. I set the product direction, designed the page-turning and image-insert workflows, tested the original app on a real iPad, reported bugs and checked the fixes.
 
 ## License
 

@@ -2,7 +2,7 @@
   "name": "ipad-ajanda",
   "version": "0.1.0",
   "private": true,
-  "description": "Apple Pencil notebook & planner PWA for iPad: templates, stickers, photos and offline-first multi-device sync",
+  "description": "Apple Pencil notebook and planner web app for iPad: templates, stickers, photos and optional multi-device sync",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
