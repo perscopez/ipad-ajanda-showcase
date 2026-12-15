@@ -34,7 +34,7 @@ npm run dev
 
 Open `http://localhost:3000`. No account or environment file is required for local editing. For an iPad walkthrough, use an address reachable from the iPad, open it in Safari, and optionally select **Share → Add to Home Screen**.
 
-**Optional cloud sync:** Apply [`supabase/schema.sql`](supabase/schema.sql) to an isolated Supabase project and enable the email auth method you plan to use. Copy [`.env.example`](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the public anon key, never the service-role key). Restart the dev server and sign in from the app's cloud dialog.
+**Optional cloud sync:** Apply [`supabase/schema.sql`](supabase/schema.sql) to an isolated Supabase project and enable the email auth method you plan to use. If you use email confirmation or magic links, add the exact app URL (scheme, host and port) to the allowed redirect URLs in Supabase, including the LAN address you open on the iPad. Copy [`.env.example`](.env.example) to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the public anon key, never the service-role key). Restart the dev server and sign in from the app's cloud dialog.
 
 ## Verification
 
